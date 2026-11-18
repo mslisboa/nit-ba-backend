@@ -23,51 +23,56 @@ O modelo poderá evoluir conforme a inspeção das fontes reais, desde que alter
 
 ## 2. Escopo
 
-O banco deve contemplar:
+O banco contempla, nesta versão simplificada do MVP:
 
-1. NITs;
-2. Instituições/ICTs;
-3. Unidades institucionais;
-4. Pesquisadores;
-5. Propriedade Intelectual;
-6. Municípios;
-7. Territórios de Identidade;
-8. Fontes de dados;
-9. Lotes de importação.
+1. Instituições/ICTs;
+2. NITs;
+3. Pesquisadores e seus vínculos institucionais;
+4. Propriedade Intelectual e seus participantes;
+5. Associação validável entre NIT e Propriedade Intelectual;
+6. Municípios e Territórios de Identidade;
+7. Presença de instituições em municípios.
 
 Não implementar nesta versão entidades relacionadas a:
 
 - Transferência de Tecnologia;
 - Contratos e licenciamentos;
 - PROFNIT;
-- Estruturas de inovação além dos NITs;
-- Incubadoras;
-- Parques tecnológicos;
+- Incubadoras e parques tecnológicos;
 - Anúncios e eventos;
-- Equipe dos NITs.
+- Equipe dos NITs;
+- Unidades institucionais detalhadas (campi, endereços e estrutura interna).
+
+### 2.1 Simplificações em relação ao modelo anterior
+
+Esta versão adota um modelo reduzido para o MVP:
+
+- A tabela `unidade_institucional` não é utilizada. A presença de uma instituição em um município é representada pela tabela complementar `instituicao_municipio`.
+- A instituição não mantém mais `id_municipio_sede`, `descricao`, `criado_em` nem `atualizado_em`.
+- O NIT não mantém mais `id_municipio` nem `descricao`.
+- O pesquisador não mantém mais `area_atuacao`.
+- A Propriedade Intelectual não possui mais `id_nit`. A relação com o NIT passa a ser explicitada e validada em `nit_propriedade_intelectual`.
+- As tabelas de procedência por lote (`fonte_dados` e `lote_importacao`) não fazem parte desta simplificação. A procedência é preservada pelos campos `identificador_badepi`, `data_atualizacao_fonte` e `referencia_evidencia`. A reintrodução de rastreio por lote deverá ser avaliada quando o ETL exigir.
 
 ## 3. Convenções gerais
 
 Utilizar as seguintes convenções, salvo se o projeto existente possuir padrão diferente:
 
-- Nomes de tabelas no singular ou plural de maneira consistente;
+- Nomes de tabelas em snake_case;
 - Identificadores internos com chave primária;
 - Chaves estrangeiras explícitas;
 - Nomes de colunas em snake_case;
 - Datas em tipos apropriados do PostgreSQL;
-- Campos booleanos com nomes descritivos;
 - Valores categóricos controlados;
 - Restrições de integridade no banco.
 
 Não misturar nomenclaturas em português e inglês dentro do mesmo padrão sem necessidade.
 
-Reaproveitar as convenções existentes no repositório.
-
 ### 3.1 Identificadores
 
-Utilizar identificadores internos para as entidades canônicas.
+Utilizar identificadores internos (`BIGINT`) para as entidades canônicas.
 
-Os identificadores externos das fontes devem ser preservados em campos próprios.
+Os identificadores externos das fontes devem ser preservados em campos próprios e únicos quando disponíveis.
 
 Não utilizar diretamente identificadores externos como chave primária sem justificativa.
 
@@ -77,50 +82,36 @@ O identificador interno deve permanecer estável mesmo quando o registro da font
 
 ### 4.1 Tabela: instituicao
 
-Armazena as instituições/ICTs identificadas no projeto.
+Armazena as instituições de ciência, tecnologia e inovação.
 
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| nome | Texto | NOT NULL |
-| sigla | Texto | NULL |
-| natureza | Texto/categoria | NULL |
-| tipo | Texto/categoria | NULL |
-| site | Texto | NULL |
-| descricao | Texto | NULL |
-| id_municipio_sede | Identificador | FK, NULL |
-| criado_em | Data/hora | NOT NULL |
-| atualizado_em | Data/hora | NOT NULL |
+| id | BIGINT | PK |
+| nome | VARCHAR(250) | NOT NULL |
+| sigla | VARCHAR(50) | NULL |
+| tipo | VARCHAR(80) | NULL |
+| natureza | VARCHAR(40) | NULL |
+| site | TEXT | NULL |
 
-A instituição pode existir sem NIT identificado.
+A instituição pode existir sem NIT cadastrado.
 
-O campo id_municipio_sede representa a localização da sede, e não necessariamente todas as unidades da instituição.
-
-Não utilizar a localização da sede como localização automática de todos os campi.
+A presença da instituição em municípios é representada em `instituicao_municipio`, não nesta tabela.
 
 ### 4.2 Tabela: nit
 
-Armazena os NITs identificados na Bahia.
+Armazena os Núcleos de Inovação Tecnológica.
 
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_instituicao | Identificador | FK, NOT NULL, UNIQUE |
-| nome | Texto | NOT NULL |
-| sigla | Texto | NULL |
-| descricao | Texto | NULL |
-| site | Texto | NULL |
-| email | Texto | NULL |
-| situacao | Texto/categoria | NULL |
-| id_municipio | Identificador | FK, NULL |
-| criado_em | Data/hora | NOT NULL |
-| atualizado_em | Data/hora | NOT NULL |
+| id | BIGINT | PK |
+| id_instituicao | BIGINT | FK, NOT NULL, UNIQUE |
+| nome | VARCHAR(250) | NOT NULL |
+| sigla | VARCHAR(50) | NULL |
+| site | TEXT | NULL |
+| email | VARCHAR(255) | NULL |
+| situacao | VARCHAR(40) | NULL |
 
-### Regra obrigatória NIT–Instituição
+#### Regra obrigatória NIT–Instituição
 
 Cada NIT deve estar associado a exatamente uma instituição.
 
@@ -128,137 +119,92 @@ Uma instituição pode possuir no máximo um NIT.
 
 A implementação deve utilizar:
 
-- Foreign Key de nit.id_instituicao para instituicao.id;
-- NOT NULL;
-- UNIQUE.
+- Foreign Key de `nit.id_instituicao` para `instituicao.id`;
+- `NOT NULL`;
+- `UNIQUE`.
 
-Não criar tabela associativa NIT_INSTITUICAO.
+Não criar tabela associativa `nit_instituicao`.
 
-A restrição UNIQUE garante que uma instituição não possa estar vinculada a múltiplos NITs.
+A restrição `UNIQUE` garante que uma instituição não possa estar vinculada a múltiplos NITs.
 
 A instituição poderá existir independentemente do NIT.
 
-O campo id_municipio do NIT representa sua localização física, quando conhecida. Quando houver identificação de campus ou unidade, utilizar também o relacionamento com unidade_institucional, após validar a necessidade dessa associação.
+### 4.3 Tabela: pesquisador
 
-### 4.3 Tabela: unidade_institucional
+Armazena os pesquisadores identificados nas fontes do Observatório/SIMCC.
 
-Representa campi, unidades de pesquisa e outras instalações de uma instituição.
-
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_instituicao | Identificador | FK, NOT NULL |
-| id_municipio | Identificador | FK, NULL |
-| nome | Texto | NOT NULL |
-| tipo | Texto/categoria | NULL |
-| endereco | Texto | NULL |
-| criado_em | Data/hora | NOT NULL |
-| atualizado_em | Data/hora | NOT NULL |
+| id | BIGINT | PK |
+| nome | VARCHAR(250) | NOT NULL |
+| id_simcc | VARCHAR(100) | UNIQUE |
+| id_lattes | VARCHAR(50) | UNIQUE |
+| orcid | VARCHAR(30) | UNIQUE |
 
-Uma instituição pode possuir diversas unidades.
+Os identificadores externos devem ser únicos quando disponíveis.
 
-Cada unidade pertence a uma única instituição.
-
-A implementação dessa tabela deve considerar a disponibilidade real dos dados.
-
-Não criar registros de unidades apenas para preencher informações territoriais ausentes.
-
-### 4.4 Tabela: pesquisador
-
-Armazena pesquisadores identificados nas fontes do Observatório/SIMCC.
-
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
-|---|---|---|
-| id | Identificador | PK |
-| nome | Texto | NOT NULL |
-| id_simcc | Texto | UNIQUE, quando disponível |
-| id_lattes | Texto | NULL |
-| orcid | Texto | NULL |
-| area_atuacao | Texto | NULL |
-| criado_em | Data/hora | NOT NULL |
-| atualizado_em | Data/hora | NOT NULL |
-
-Identificadores externos devem ser normalizados.
-
-Não utilizar nome como chave única.
+O nome não deve ser utilizado como identificador único.
 
 Não armazenar CPF ou outros dados pessoais desnecessários.
 
 Caso uma mesma pessoa apareça em diferentes fontes, buscar correspondência por identificadores confiáveis.
 
-### 4.5 Tabela: propriedade_intelectual
+### 4.4 Tabela: propriedade_intelectual
 
-Armazena registros de propriedade intelectual provenientes da BADEPI.
+Armazena as propriedades intelectuais importadas da BADEPI.
 
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| identificador_badepi | Texto | UNIQUE, quando disponível |
-| titulo | Texto | NULL conforme modalidade |
-| tipo_pi | Texto/categoria | NOT NULL |
-| numero_processo | Texto | NULL |
-| data_deposito | Data | NULL |
-| data_publicacao | Data | NULL |
-| situacao | Texto/categoria | NULL |
-| descricao | Texto | NULL |
-| criado_em | Data/hora | NOT NULL |
-| atualizado_em | Data/hora | NOT NULL |
+| id | BIGINT | PK |
+| identificador_badepi | VARCHAR(100) | NOT NULL, UNIQUE |
+| titulo | TEXT | NULL |
+| tipo_pi | VARCHAR(60) | NOT NULL |
+| numero_processo | VARCHAR(80) | NULL |
+| data_deposito | DATE | NULL |
+| data_publicacao | DATE | NULL |
+| situacao | VARCHAR(100) | NULL |
+| data_atualizacao_fonte | DATE | NULL |
 
-A modalidade da PI deve preservar a classificação fornecida pela BADEPI.
+O campo `identificador_badepi` deve corresponder a uma identificação estável do registro na fonte. Caso os arquivos utilizados não ofereçam um identificador único, será necessário definir uma chave de correspondência confiável antes da implementação.
+
+A modalidade da PI (`tipo_pi`) deve preservar a classificação fornecida pela BADEPI.
 
 Não presumir que todas as modalidades possuem os mesmos campos.
 
-A modelagem deve começar com uma estrutura comum e evoluir para especialização somente quando a inspeção da fonte demonstrar necessidade.
+Não estabelecer `UNIQUE` sobre `numero_processo` isoladamente sem verificar sua semântica na BADEPI.
 
-A combinação entre identificador de origem, tipo de PI e número de processo deve ser avaliada para evitar duplicações.
+#### Ausência de id_nit
 
-Não estabelecer UNIQUE sobre número de processo isoladamente sem verificar sua semântica na BADEPI.
+Não armazenar `id_nit` diretamente nesta tabela.
 
-### 4.6 Tabela: municipio
+Uma PI pode gerar associações candidatas com mais de um NIT, e cada associação precisa ser validada independentemente. Essa relação é representada em `nit_propriedade_intelectual` (seção 5.4).
 
-Armazena os municípios utilizados nas associações territoriais.
-
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
-|---|---|---|
-| id | Identificador | PK |
-| codigo_ibge | Texto | UNIQUE, NOT NULL |
-| nome | Texto | NOT NULL |
-| uf | Texto | NOT NULL |
-
-O código IBGE será a principal referência de integração entre fontes.
-
-### 4.7 Tabela: territorio_identidade
+### 4.5 Tabela: territorio_identidade
 
 Armazena os Territórios de Identidade da Bahia.
 
-Campos propostos:
-
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| codigo | Texto | UNIQUE, quando disponível |
-| nome | Texto | NOT NULL |
-| descricao | Texto | NULL |
+| id | BIGINT | PK |
+| nome | VARCHAR(150) | NOT NULL |
+| codigo | VARCHAR(30) | UNIQUE |
 
-### 4.8 Relacionamento Município–Território
+### 4.6 Tabela: municipio
 
-Cada município deverá estar associado ao seu Território de Identidade.
+Armazena os municípios e seu respectivo Território de Identidade.
 
-Para a implementação, utilizar uma chave estrangeira:
+| Campo | Tipo | Restrição |
+|---|---|---|
+| id | BIGINT | PK |
+| codigo_ibge | CHAR(7) | NOT NULL, UNIQUE |
+| nome | VARCHAR(150) | NOT NULL |
+| id_territorio_identidade | BIGINT | FK, NULL durante a preparação; NOT NULL após validação da referência |
 
-municipio.id_territorio -> territorio_identidade.id
+A cardinalidade é 1:N: um território possui vários municípios, e cada município pertence a um território.
 
-O campo deverá ser obrigatório quando a base territorial estiver completa e validada.
+O código IBGE será a principal referência de integração entre fontes.
 
-Durante a preparação e validação inicial dos dados, poderá permanecer nulo até que a correspondência seja confirmada.
+O campo `id_territorio_identidade` poderá permanecer nulo durante a preparação e validação inicial dos dados, até que a correspondência seja confirmada. Após a validação da base territorial, deve ser `NOT NULL`.
 
 Não relacionar municípios a territórios apenas por semelhança textual.
 
@@ -266,192 +212,202 @@ Não relacionar municípios a territórios apenas por semelhança textual.
 
 ### 5.1 Tabela: pesquisador_instituicao
 
-Representa os vínculos institucionais dos pesquisadores.
+Tabela associativa que representa o vínculo dos pesquisadores com as instituições.
 
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_pesquisador | Identificador | FK, NOT NULL |
-| id_instituicao | Identificador | FK, NOT NULL |
-| id_unidade | Identificador | FK, NULL |
-| tipo_vinculo | Texto | NULL |
-| vinculo_principal | Booleano | NULL |
-| data_inicio | Data | NULL |
-| data_fim | Data | NULL |
+| id_pesquisador | BIGINT | PK, FK |
+| id_instituicao | BIGINT | PK, FK |
+| tipo_vinculo | VARCHAR(80) | NULL |
+| data_inicio | DATE | NULL |
+| data_fim | DATE | NULL |
 
-Relacionamento N:N entre pesquisador e instituição.
+Cardinalidade: N:N entre pesquisadores e instituições.
 
-Aplicar restrição de unicidade adequada para evitar duplicação do mesmo vínculo.
+As datas são opcionais, dependendo do que a fonte fornecer. São importantes para avaliar se o pesquisador estava vinculado à instituição na época do depósito da PI.
 
-Quando houver histórico de vínculos, considerar as datas de início e fim.
+Para simplificar o MVP, a chave primária composta permite um único vínculo cadastrado por par pesquisador/instituição. Caso futuramente seja necessário representar diferentes períodos de vínculo, essa tabela poderá evoluir para suportar histórico (por exemplo, com um identificador próprio e unicidade sobre o período).
+
+Aplicar `CHECK (data_fim IS NULL OR data_inicio IS NULL OR data_fim >= data_inicio)`.
 
 Não assumir que todo vínculo identificado permanece ativo.
 
-### 5.2 Tabela: pi_instituicao
+### 5.2 Tabela: pi_pesquisador
 
-Representa instituições envolvidas em registros de propriedade intelectual.
+Relaciona as propriedades intelectuais aos seus inventores ou demais pesquisadores envolvidos.
 
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_pi | Identificador | FK, NOT NULL |
-| id_instituicao | Identificador | FK, NOT NULL |
-| papel | Texto/categoria | NOT NULL |
+| id | BIGINT | PK |
+| id_propriedade_intelectual | BIGINT | FK, NOT NULL |
+| id_pesquisador | BIGINT | FK, NULL |
+| nome_inventor | VARCHAR(250) | NOT NULL |
+| papel | VARCHAR(50) | NULL |
+| ordem | SMALLINT | NULL |
 
-Exemplos de papel:
+Essa estrutura resolve uma questão importante: o inventor informado na BADEPI nem sempre será identificado no cadastro de pesquisadores.
 
-- Depositante;
-- Titular;
-- Outro papel fornecido pela fonte.
+Nesses casos, o registro continua sendo armazenado com seu nome original em `nome_inventor`, mas sem vínculo com `pesquisador` (`id_pesquisador` nulo).
 
-Uma PI pode estar relacionada a várias instituições.
+Assim, não perdemos os inventores que não foram identificados pelo SIMCC.
 
-Uma instituição pode estar relacionada a diversos registros de PI.
-
-A restrição de unicidade deve considerar a PI, a instituição e o papel, quando a fonte permitir papéis múltiplos.
-
-### 5.3 Tabela: pi_pesquisador
-
-Representa pesquisadores envolvidos em registros de propriedade intelectual.
-
-| Campo | Tipo conceitual | Restrição |
-|---|---|---|
-| id | Identificador | PK |
-| id_pi | Identificador | FK, NOT NULL |
-| id_pesquisador | Identificador | FK, NOT NULL |
-| papel | Texto/categoria | NOT NULL |
-
-Exemplos:
-
-- Inventor;
-- Autor;
-- Criador;
-- Outro papel identificado.
+Exemplos de `papel`: inventor, autor, criador, ou outro papel fornecido pela fonte.
 
 Não duplicar o registro principal de PI para representar múltiplos participantes.
 
-### 5.4 Tabela: nit_pi
+### 5.3 Tabela: pi_instituicao
 
-Relacionamento opcional entre NIT e propriedade intelectual.
+Relaciona as propriedades intelectuais às instituições que aparecem como titulares, depositantes ou cotitulares.
 
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_nit | Identificador | FK, NOT NULL |
-| id_pi | Identificador | FK, NOT NULL |
-| tipo_relacionamento | Texto/categoria | NULL |
+| id_propriedade_intelectual | BIGINT | PK, FK |
+| id_instituicao | BIGINT | PK, FK |
+| papel | VARCHAR(50) | PK, NOT NULL |
 
-A associação só deve ser criada quando houver evidência de gestão, acompanhamento ou participação do NIT.
+A chave primária composta pelos três campos evita duplicar a mesma relação e permite que uma instituição tenha diferentes papéis relacionados à mesma PI, caso a fonte informe isso.
 
-A simples existência de uma PI vinculada à instituição não comprova o envolvimento do NIT.
+Exemplos de `papel`: titular, depositante, cotitular, ou outro papel fornecido pela fonte.
 
-## 6. Tabelas de procedência
+Importante: essa associação descreve a relação da instituição com a PI, mas não confirma que seu NIT participou do processo.
 
-O banco deve permitir rastrear a origem dos dados.
+### 5.4 Tabela: nit_propriedade_intelectual
 
-### 6.1 Tabela: fonte_dados
+Tabela central da estratégia de validação.
 
-Representa as fontes de informações.
+Relaciona os NITs às propriedades intelectuais candidatas e registra o estado de validação.
 
-| Campo | Tipo conceitual | Restrição |
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| nome | Texto | NOT NULL |
-| categoria | Texto | NOT NULL |
-| endereco | Texto | NULL |
-| descricao | Texto | NULL |
+| id_nit | BIGINT | PK, FK |
+| id_propriedade_intelectual | BIGINT | PK, FK |
+| status_validacao | VARCHAR(30) | NOT NULL |
+| metodo_identificacao | VARCHAR(40) | NOT NULL |
+| metodo_validacao | VARCHAR(40) | NULL |
+| data_identificacao | TIMESTAMPTZ | NOT NULL |
+| data_validacao | TIMESTAMPTZ | NULL |
+| referencia_evidencia | TEXT | NULL |
+| observacao | TEXT | NULL |
 
-Exemplos:
+A chave primária composta (`id_nit`, `id_propriedade_intelectual`) impede que o mesmo NIT tenha duas associações duplicadas com a mesma PI.
 
-- DATANIT;
-- Relatórios dos NITs;
-- Observatório/SIMCC;
-- BADEPI;
-- Fontes institucionais.
+#### Valores de status_validacao
 
-### 6.2 Tabela: lote_importacao
+| Valor | Significado |
+|---|---|
+| PENDENTE | Associação identificada automaticamente, aguardando validação. |
+| CONFIRMADA | Existe evidência de que a PI passou pelo NIT. |
+| NAO_CONFIRMADA | Existe evidência de que a PI não corresponde à atuação daquele NIT. |
+| INCONCLUSIVA | As informações disponíveis não permitem uma conclusão. |
 
-Representa a execução dos pipelines de ETL.
+Aplicar `CHECK` restringindo `status_validacao` a esse conjunto.
 
-| Campo | Tipo conceitual | Restrição |
+#### Valores de metodo_identificacao
+
+| Valor | Significado |
+|---|---|
+| VINCULO_PESQUISADOR | Associação candidata encontrada pelo vínculo entre inventor, pesquisador e instituição. |
+| NOME_INVENTOR | Associação candidata encontrada por comparação de nomes, quando essa estratégia for utilizada. |
+
+Aplicar `CHECK` restringindo `metodo_identificacao` a esse conjunto.
+
+#### Valores de metodo_validacao
+
+| Valor | Significado |
+|---|---|
+| RELATORIO_NIT | Validação a partir de uma comunicação encontrada no relatório. |
+| VALIDACAO_MANUAL | Validação realizada por um responsável. |
+
+Aplicar `CHECK` restringindo `metodo_validacao` ao conjunto, quando preenchido.
+
+#### Evidência e observação
+
+`referencia_evidencia` permite registrar, por exemplo, o nome do relatório, a página, a planilha ou a linha em que a comunicação foi encontrada.
+
+Não é necessário armazenar a comunicação em uma tabela própria nesta versão.
+
+#### Situação na associação
+
+A situação de validação é registrada na associação, e não na propriedade intelectual. Dessa forma, a mesma PI pode ter situações diferentes para NITs diferentes.
+
+### 5.5 Tabela: instituicao_municipio (complementar)
+
+Permite registrar a presença de uma instituição em mais de um município sem criar, neste momento, uma tabela completa de campi ou unidades.
+
+| Campo | Tipo | Restrição |
 |---|---|---|
-| id | Identificador | PK |
-| id_fonte | Identificador | FK, NOT NULL |
-| data_inicio | Data/hora | NOT NULL |
-| data_fim | Data/hora | NULL |
-| periodo_referencia | Texto/data | NULL |
-| arquivo_origem | Texto | NULL |
-| situacao | Texto/categoria | NOT NULL |
-| quantidade_extraida | Inteiro | NULL |
-| quantidade_carregada | Inteiro | NULL |
-| quantidade_rejeitada | Inteiro | NULL |
-| detalhes_erro | Texto | NULL |
+| id_instituicao | BIGINT | PK, FK |
+| id_municipio | BIGINT | PK, FK |
+| tipo_localizacao | VARCHAR(30) | PK, NOT NULL |
 
-O lote de importação deve identificar a origem dos registros carregados.
+Exemplos de `tipo_localizacao`: `SEDE`, `CAMPUS`, `UNIDADE`.
 
-A estrutura física dessa tabela deve ser compatibilizada com a implementação do ETL.
+A chave primária composta evita duplicar a mesma localização.
 
-### 6.3 Procedência individual
+A presença de uma instituição em um município não determina automaticamente a localização de suas PIs nem o vínculo com o NIT.
 
-Sempre que possível, as entidades principais devem manter:
+## 6. Estratégia de identificação e validação NIT–PI
 
-- Identificador original da fonte;
-- Lote de importação;
-- Data de extração;
-- Período de referência.
+O vínculo entre uma PI e um NIT é tratado em duas etapas. A associação nunca é presumida pela titularidade da PI.
 
-Caso uma entidade possua múltiplas fontes de origem, avaliar uma tabela de associação de procedência.
+### 6.1 Etapa 1 — Identificação de PIs candidatas
 
-Evitar estruturas polimórficas que impeçam a integridade referencial sem justificativa técnica.
+1. Importar os pesquisadores e seus vínculos institucionais.
+2. Importar as propriedades intelectuais da BADEPI.
+3. Identificar os inventores de cada PI.
+4. Cruzar os inventores com os pesquisadores cadastrados.
+5. Identificar as instituições às quais esses pesquisadores estão vinculados e seus respectivos NITs.
+6. Criar a associação entre a PI e o NIT em `nit_propriedade_intelectual`, com `status_validacao = PENDENTE`, `metodo_identificacao` correspondente e `data_identificacao` preenchida.
 
-## 7. Diagrama entidade-relacionamento
+### 6.2 Etapa 2 — Validação das associações
 
-O modelo conceitual de referência é:
+1. Receber um relatório de determinado NIT.
+2. Procurar as PIs candidatas correspondentes às comunicações de invenção.
+3. Quando houver correspondência comprovada, alterar `status_validacao` para `CONFIRMADA`, preenchendo `metodo_validacao`, `data_validacao` e `referencia_evidencia`.
+4. Quando houver evidência de que a PI não passou pelo NIT, marcar `NAO_CONFIRMADA`.
+5. Quando as informações não permitirem conclusão, marcar `INCONCLUSIVA`.
 
-```mermaid
-erDiagram
-    INSTITUICAO ||--o| NIT : possui
+### 6.3 Regras da estratégia
 
-    INSTITUICAO ||--o{ UNIDADE_INSTITUCIONAL : possui
+- A existência de uma PI vinculada à instituição não comprova o envolvimento do NIT.
+- `pi_instituicao` descreve apenas a relação institucional com a PI.
+- A criação de candidatos deve seguir exclusivamente as regras de identificação definidas.
+- Toda associação criada automaticamente inicia como `PENDENTE`.
+- A transição para `CONFIRMADA` ou `NAO_CONFIRMADA` exige evidência registrada.
 
-    MUNICIPIO ||--o{ UNIDADE_INSTITUCIONAL : localiza
+## 7. Resumo dos relacionamentos e cardinalidades
 
-    TERRITORIO_IDENTIDADE ||--o{ MUNICIPIO : abrange
-
-    PESQUISADOR ||--o{ PESQUISADOR_INSTITUICAO : vinculo
-
-    INSTITUICAO ||--o{ PESQUISADOR_INSTITUICAO : possui
-
-    PROPRIEDADE_INTELECTUAL ||--o{ PI_INSTITUICAO : envolve
-
-    INSTITUICAO ||--o{ PI_INSTITUICAO : participa
-
-    PROPRIEDADE_INTELECTUAL ||--o{ PI_PESQUISADOR : envolve
-
-    PESQUISADOR ||--o{ PI_PESQUISADOR : participa
-
-    NIT ||--o{ NIT_PI : acompanha
-
-    PROPRIEDADE_INTELECTUAL ||--o{ NIT_PI : relacionado_a
-
-    FONTE_DADOS ||--o{ LOTE_IMPORTACAO : origina
-```
+| Relacionamento | Cardinalidade | Implementação |
+|---|---|---|
+| Instituição — NIT | 1:0..1 | FK única em `nit` |
+| Instituição — Pesquisador | N:N | `pesquisador_instituicao` |
+| PI — Pesquisador | N:N | `pi_pesquisador` (`id_pesquisador` opcional) |
+| PI — Instituição | N:N | `pi_instituicao` |
+| NIT — PI | N:N | `nit_propriedade_intelectual` |
+| Território — Município | 1:N | FK em `municipio` |
+| Instituição — Município | N:N | `instituicao_municipio` |
 
 ## 8. Restrições de integridade
 
 Implementar as restrições no banco sempre que possível.
 
-### NIT–Instituição
-
-- nit.id_instituicao deve ser NOT NULL;
-- nit.id_instituicao deve ser FOREIGN KEY;
-- nit.id_instituicao deve ser UNIQUE.
+| Regra | Implementação |
+|---|---|
+| Uma instituição não pode possuir dois NITs | `UNIQUE (id_instituicao)` em `nit` |
+| Uma PI não pode ser duplicada na BADEPI | `UNIQUE (identificador_badepi)` |
+| Uma associação NIT–PI não pode ser duplicada | PK composta em `nit_propriedade_intelectual` |
+| Inventores não identificados continuam registrados | `id_pesquisador` permite NULL em `pi_pesquisador` |
+| Situação deve pertencer ao conjunto definido | `CHECK` em `status_validacao` |
+| Não pode haver fim de vínculo anterior ao início | `CHECK` em `pesquisador_instituicao` |
+| Relacionamento com o NIT não pode ser presumido pela titularidade | Criar associação candidata apenas pelas regras de identificação definidas |
+| Associação confirmada ou não confirmada deve ter método e data de validação | `metodo_validacao` e `data_validacao` preenchidos quando `status_validacao` for `CONFIRMADA` ou `NAO_CONFIRMADA` |
 
 ### Identificadores
 
-- municipio.codigo_ibge deve ser UNIQUE;
+- `municipio.codigo_ibge` deve ser `UNIQUE`, `NOT NULL`;
+- `propriedade_intelectual.identificador_badepi` deve ser `UNIQUE`, `NOT NULL`;
 - identificadores externos confiáveis devem possuir restrições de unicidade adequadas;
-- evitar UNIQUE sobre campos que possam legitimamente se repetir.
+- evitar `UNIQUE` sobre campos que possam legitimamente se repetir.
 
 ### Relacionamentos
 
@@ -468,7 +424,7 @@ Distinguir:
 - Não disponível;
 - Não aplicável.
 
-Não utilizar zero como substituto de NULL.
+Não utilizar zero como substituto de `NULL`.
 
 ## 9. Índices
 
@@ -483,13 +439,45 @@ Priorizar:
 - Código IBGE;
 - Tipo de PI;
 - Número de processo;
-- Datas de depósito e publicação.
+- Datas de depósito e publicação;
+- `status_validacao` em `nit_propriedade_intelectual`.
 
 Não criar índices indiscriminadamente.
 
 A escolha deve considerar consultas reais e volume de registros.
 
-## 10. Regras de modelagem
+## 10. Diagrama entidade-relacionamento
+
+O modelo conceitual de referência é:
+
+```mermaid
+erDiagram
+    INSTITUICAO ||--o| NIT : possui
+
+    INSTITUICAO ||--o{ PESQUISADOR_INSTITUICAO : vincula
+
+    PESQUISADOR ||--o{ PESQUISADOR_INSTITUICAO : vinculo
+
+    PROPRIEDADE_INTELECTUAL ||--o{ PI_PESQUISADOR : envolve
+
+    PESQUISADOR |o--o{ PI_PESQUISADOR : identifica
+
+    PROPRIEDADE_INTELECTUAL ||--o{ PI_INSTITUICAO : envolve
+
+    INSTITUICAO ||--o{ PI_INSTITUICAO : participa
+
+    NIT ||--o{ NIT_PROPRIEDADE_INTELECTUAL : candidata
+
+    PROPRIEDADE_INTELECTUAL ||--o{ NIT_PROPRIEDADE_INTELECTUAL : relacionada_a
+
+    TERRITORIO_IDENTIDADE ||--o{ MUNICIPIO : abrange
+
+    INSTITUICAO ||--o{ INSTITUICAO_MUNICIPIO : localiza
+
+    MUNICIPIO ||--o{ INSTITUICAO_MUNICIPIO : abriga
+```
+
+## 11. Regras de modelagem
 
 ### Normalização
 
@@ -503,11 +491,13 @@ Não armazenar listas de identificadores em campos de texto ou arrays quando rep
 
 ### Localização
 
-A localização de uma instituição pode ser representada pela sede e por suas unidades institucionais.
+A localização de uma instituição é representada pela tabela complementar `instituicao_municipio`.
 
-O município de uma unidade deve determinar seu Território de Identidade.
+O município determina seu Território de Identidade.
 
 Não replicar o nome do território em todos os registros sem necessidade.
+
+Não criar registros de localização apenas para preencher informações territoriais ausentes.
 
 ### Propriedade Intelectual
 
@@ -517,7 +507,21 @@ Representar titulares, depositantes, inventores e autores separadamente.
 
 Não presumir vínculo do NIT sem evidência.
 
-## 11. Migrações
+Preservar inventores mesmo quando não identificados como pesquisadores.
+
+## 12. Procedência
+
+A procedência dos dados deve ser preservada com os campos disponíveis no modelo:
+
+- `propriedade_intelectual.identificador_badepi` e `data_atualizacao_fonte`;
+- `nit_propriedade_intelectual.referencia_evidencia` para a evidência de validação;
+- identificadores externos de pesquisador (`id_simcc`, `id_lattes`, `orcid`).
+
+As tabelas `fonte_dados` e `lote_importacao` não fazem parte desta versão simplificada.
+
+Caso o ETL passe a exigir rastreio por execução, período de referência ou arquivo de origem, essas tabelas deverão ser reavaliadas e documentadas antes da implementação.
+
+## 13. Migrações
 
 O backend é responsável pelas migrações do schema canônico.
 
@@ -536,7 +540,7 @@ Não alterar diretamente o banco de produção.
 
 Não permitir que o ETL controle as migrações do schema canônico.
 
-## 12. Evolução do modelo
+## 14. Evolução do modelo
 
 A estrutura apresentada representa o modelo de referência do MVP.
 

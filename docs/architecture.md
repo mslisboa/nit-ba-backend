@@ -114,13 +114,10 @@ backend/
 │   ├── models/
 │   │   ├── nit.py
 │   │   ├── instituicao.py
-│   │   ├── unidade_institucional.py
 │   │   ├── pesquisador.py
 │   │   ├── propriedade_intelectual.py
 │   │   ├── municipio.py
-│   │   ├── territorio.py
-│   │   ├── fonte_dados.py
-│   │   └── importacao.py
+│   │   └── territorio.py
 │   │
 │   ├── schemas/
 │   │   ├── nit.py
@@ -204,6 +201,8 @@ Exemplos:
 - Obter indicadores de PI;
 - Consultar distribuição territorial;
 - Relacionar pesquisadores e instituições;
+- Consultar PIs candidatas e associações NIT–PI;
+- Gerenciar o status de validação das associações NIT–PI;
 - Consolidar informações para a visão geral.
 
 A lógica de negócio não deve ficar concentrada nas rotas.
@@ -250,6 +249,15 @@ Propriedade Intelectual:
 - GET /api/v1/propriedades-intelectuais
 - GET /api/v1/propriedades-intelectuais/{id}
 
+Associações NIT–PI:
+
+- GET /api/v1/nits/{id}/propriedades-intelectuais
+- GET /api/v1/propriedades-intelectuais/{id}/nits
+
+A consulta às associações NIT–PI deve expor `status_validacao`, `metodo_identificacao`, `metodo_validacao`, `data_identificacao`, `data_validacao` e `referencia_evidencia`.
+
+A operação de validação de uma associação (transição de `PENDENTE` para `CONFIRMADA`, `NAO_CONFIRMADA` ou `INCONCLUSIVA`) será definida em uma fase posterior, com endpoint, permissões e contrato próprios.
+
 Municípios:
 
 - GET /api/v1/municipios
@@ -279,6 +287,7 @@ As listagens devem permitir, quando aplicável:
 - Filtro por território;
 - Filtro por modalidade de PI;
 - Filtro por pesquisador;
+- Filtro por status de validação da associação NIT–PI;
 - Filtro por período.
 
 Implementar paginação em consultas que possam retornar muitos registros.
@@ -352,6 +361,20 @@ Todas as alterações estruturais devem ser versionadas.
 
 Não modificar o banco manualmente sem uma migração correspondente.
 
+### 9.2 Associação NIT–PI
+
+A relação entre NIT e propriedade intelectual é representada por
+`nit_propriedade_intelectual`, com chave primária composta e estado de validação.
+
+O backend deve:
+
+- Garantir a unicidade da associação por par NIT/PI;
+- Restringir `status_validacao`, `metodo_identificacao` e `metodo_validacao` aos conjuntos definidos em `data-model.md`;
+- Preservar a data de identificação e, quando houver, a data de validação e a referência da evidência;
+- Manter a situação na associação, e não na PI.
+
+A criação das associações candidatas segue as regras da Etapa 1 descritas em `data-model.md`. A validação segue a Etapa 2 e não pode ser presumida pela titularidade da PI.
+
 ## 10. Integração com o ETL
 
 O ETL é um repositório independente.
@@ -370,6 +393,14 @@ Mudanças em:
 - Relacionamentos;
 
 devem ser comunicadas ao repositório de ETL.
+
+A criação das associações candidatas pode ocorrer no pipeline de carga: as
+associações devem ser gravadas com `status_validacao = PENDENTE`, respeitando
+os valores permitidos para `metodo_identificacao` e as regras de identificação
+do modelo.
+
+A validação das associações é registrada posteriormente, com
+`metodo_validacao`, `data_validacao` e `referencia_evidencia`.
 
 O ETL não deve depender de estruturas internas dos repositories ou services do backend.
 
@@ -483,9 +514,10 @@ O backend deverá:
 - Disponibilizar consultas de instituições;
 - Disponibilizar consultas de pesquisadores;
 - Disponibilizar consultas de PI;
+- Disponibilizar consultas das associações NIT–PI com seu status de validação;
 - Disponibilizar consultas territoriais;
 - Expor filtros e indicadores;
-- Preservar fonte e período de referência;
+- Preservar a procedência disponível (identificador da fonte, data de atualização e referência da evidência);
 - Respeitar as cardinalidades;
 - Disponibilizar documentação OpenAPI;
 - Possuir testes;

@@ -52,8 +52,8 @@ O backend é responsável por armazenar e disponibilizar as informações canôn
 | Categoria | Fonte | Entidades alimentadas |
 |---|---|---|
 | NITs | DATANIT | NIT |
-| NITs | Relatórios dos NITs | NIT e informações complementares |
-| Instituições/ICTs | Fontes institucionais | Instituição e Unidade Institucional |
+| NITs | Relatórios dos NITs | NIT, NIT-Propriedade Intelectual e informações complementares |
+| Instituições/ICTs | Fontes institucionais | Instituição e Instituição-Município |
 | Pesquisadores | Observatório/SIMCC | Pesquisador e Pesquisador-Instituição |
 | Propriedade Intelectual | BADEPI | Propriedade Intelectual, PI-Instituição e PI-Pesquisador |
 | Territórios | Observatório/SIMCC | Município e Território de Identidade |
@@ -111,7 +111,7 @@ Podem conter dados institucionais e indicadores referentes a diferentes anos.
 
 - NIT;
 - Instituição;
-- Propriedade Intelectual, quando aplicável;
+- NIT-Propriedade Intelectual, quando o relatório trouxer evidência de associação;
 - Informações de procedência.
 
 ### 5.3 Informações esperadas
@@ -123,8 +123,10 @@ Investigar:
 - Município;
 - Informações institucionais;
 - Dados de propriedade intelectual;
+- Comunicações de invenção que comprovem a passagem de uma PI pelo NIT;
 - Informações sobre atuação do NIT;
-- Período de referência.
+- Período de referência;
+- Referência da evidência (página, planilha, linha ou seção).
 
 ### 5.4 Regras de integração
 
@@ -138,6 +140,10 @@ Não assumir que todo indicador possui o mesmo conceito ou critério de contagem
 
 Os dados devem ser armazenados de acordo com o modelo canônico e seus metadados de origem.
 
+Os relatórios são a principal fonte de validação das associações NIT–PI. Ao encontrar uma comunicação que comprove a passagem de uma PI pelo NIT, a associação correspondente em `nit_propriedade_intelectual` deve ser atualizada para `CONFIRMADA`, com `metodo_validacao = RELATORIO_NIT`, `data_validacao` e `referencia_evidencia`.
+
+Quando houver evidência de que a PI não corresponde à atuação do NIT, a associação pode ser marcada como `NAO_CONFIRMADA`. Caso as informações não permitam conclusão, marcar `INCONCLUSIVA`.
+
 ## 6. Fontes institucionais — Instituições/ICTs
 
 ### 6.1 Finalidade
@@ -149,7 +155,7 @@ A fonte definitiva para determinados campos ainda precisa ser consolidada.
 ### 6.2 Entidades de destino
 
 - Instituição;
-- Unidade Institucional;
+- Instituição-Município;
 - Município.
 
 ### 6.3 Informações esperadas
@@ -160,8 +166,7 @@ A fonte definitiva para determinados campos ainda precisa ser consolidada.
 - Tipo;
 - Site;
 - Identificadores institucionais;
-- Município da sede;
-- Campi e unidades, quando disponíveis.
+- Municípios de presença da instituição, quando disponíveis.
 
 ### 6.4 Regras de integração
 
@@ -169,8 +174,8 @@ A fonte definitiva para determinados campos ainda precisa ser consolidada.
 - Normalizar nomes e siglas.
 - Evitar duplicações.
 - Registrar variações de nomenclatura quando necessário.
-- Diferenciar sede e unidades.
-- Não considerar automaticamente o município da sede como localização de todos os campi.
+- Representar a presença em municípios em `instituicao_municipio`, quando disponível.
+- Não considerar automaticamente a presença em um município como localização de todos os registros da instituição nem de suas PIs.
 
 ### 6.5 Limitações
 
@@ -189,8 +194,7 @@ O Observatório/SIMCC será utilizado para identificar pesquisadores e seus vín
 ### 7.2 Entidades de destino
 
 - Pesquisador;
-- Pesquisador-Instituição;
-- Unidade Institucional, quando aplicável.
+- Pesquisador-Instituição.
 
 ### 7.3 Informações esperadas
 
@@ -198,9 +202,7 @@ O Observatório/SIMCC será utilizado para identificar pesquisadores e seus vín
 - Identificador SIMCC;
 - Identificador Lattes, quando disponível;
 - ORCID, quando disponível;
-- Área de atuação;
-- Instituição;
-- Unidade institucional, quando identificada.
+- Instituição.
 
 ### 7.4 Regras de integração
 
@@ -220,6 +222,8 @@ Quando não existir identificador suficiente, não realizar associação definit
 
 O relacionamento deve permanecer pendente de validação quando houver dúvida.
 
+A correspondência entre inventor e pesquisador é o insumo da Etapa 1 da estratégia de identificação de PIs candidatas (seção 8.9). Ela permite chegar às instituições do pesquisador e, por consequência, aos seus NITs.
+
 ### 7.6 Limitações
 
 A cobertura de pesquisadores depende da disponibilidade da fonte e das informações fornecidas pelas instituições.
@@ -237,8 +241,7 @@ A BADEPI será utilizada como fonte principal dos registros de propriedade intel
 - Propriedade Intelectual;
 - PI-Instituição;
 - PI-Pesquisador;
-- Fonte de Dados;
-- Lote de Importação.
+- NIT-Propriedade Intelectual, na forma de associações candidatas.
 
 ### 8.3 Modalidades
 
@@ -278,7 +281,8 @@ Não pressupor que todos os campos estejam disponíveis para todas as modalidade
 - Diferenciar titulares, depositantes, inventores e autores.
 - Representar participantes através das entidades associativas.
 - Não duplicar registros por quantidade de participantes.
-- Não associar automaticamente a PI ao NIT da instituição.
+- Preservar o inventor informado pela fonte mesmo quando ele não for identificado no cadastro de pesquisadores.
+- Não associar automaticamente a PI ao NIT da instituição. A relação com o NIT só pode ser criada como associação candidata, seguindo as regras de identificação da seção 8.9.
 
 ### 8.6 Informações históricas
 
@@ -300,6 +304,36 @@ Transferência de Tecnologia, contratos e licenciamentos não fazem parte do MVP
 
 Não disponibilizar endpoints específicos para essas categorias nesta versão.
 
+### 8.9 Estratégia de identificação e validação de PIs candidatas
+
+A relação entre uma PI e um NIT não é importada diretamente da BADEPI. Ela é construída e validada em duas etapas, conforme `data-model.md`.
+
+#### Etapa 1 — Identificação de PIs candidatas
+
+1. Importar os pesquisadores e seus vínculos institucionais (SIMCC).
+2. Importar as propriedades intelectuais da BADEPI.
+3. Identificar os inventores de cada PI.
+4. Cruzar os inventores com os pesquisadores cadastrados.
+5. Identificar as instituições às quais esses pesquisadores estão vinculados e seus respectivos NITs.
+6. Criar a associação em `nit_propriedade_intelectual` com `status_validacao = PENDENTE`, registrando `metodo_identificacao` e `data_identificacao`.
+
+Métodos de identificação previstos:
+
+- `VINCULO_PESQUISADOR`: associação encontrada pelo vínculo entre inventor, pesquisador e instituição;
+- `NOME_INVENTOR`: associação encontrada por comparação de nomes, quando essa estratégia for utilizada.
+
+A titularidade da PI pela instituição não gera associação com o NIT. A associação só é criada pelas regras acima.
+
+#### Etapa 2 — Validação das associações
+
+1. Receber um relatório de determinado NIT.
+2. Procurar as PIs candidatas correspondentes às comunicações de invenção.
+3. Ao encontrar correspondência comprovada, alterar `status_validacao` para `CONFIRMADA`, com `metodo_validacao = RELATORIO_NIT` ou `VALIDACAO_MANUAL`, `data_validacao` e `referencia_evidencia`.
+4. Ao encontrar evidência de que a PI não passou pelo NIT, marcar `NAO_CONFIRMADA`.
+5. Quando as informações não permitirem conclusão, marcar `INCONCLUSIVA`.
+
+A situação é registrada na associação NIT–PI, não na PI. Assim, a mesma PI pode ter situações diferentes para NITs diferentes.
+
 ## 9. Observatório/SIMCC — Territórios de Identidade
 
 ### 9.1 Finalidade
@@ -310,7 +344,7 @@ Utilizar os dados territoriais para estabelecer a relação entre municípios e 
 
 - Município;
 - Território de Identidade;
-- Unidade Institucional.
+- Instituição-Município, quando a fonte territorial apoiar essa associação.
 
 ### 9.3 Informações esperadas
 
@@ -347,12 +381,14 @@ A agregação deve respeitar a localização efetivamente associada aos registro
 | NIT | DATANIT | Identificador original e validação institucional |
 | NIT | Relatórios | Complementação e validação |
 | Instituição | Fontes institucionais | Identificadores e nomenclatura oficial |
-| Unidade Institucional | Fontes institucionais | Vínculo com instituição e município |
+| Instituição-Município | Fontes institucionais | Presença da instituição no município |
 | Pesquisador | SIMCC | Identificador do pesquisador |
 | Pesquisador-Instituição | SIMCC | Vínculos institucionais |
 | Propriedade Intelectual | BADEPI | Identificador e processo |
 | PI-Instituição | BADEPI | Papel da instituição |
-| PI-Pesquisador | BADEPI + SIMCC | Correspondência validada |
+| PI-Pesquisador | BADEPI + SIMCC | Correspondência validada; nome do inventor preservado quando não identificado |
+| NIT-PI | SIMCC + BADEPI | Associação candidata por vínculo de pesquisador |
+| NIT-PI | Relatórios dos NITs | Validação da associação candidata |
 | Município | SIMCC | Código IBGE |
 | Território | SIMCC | Referência territorial validada |
 
@@ -390,11 +426,13 @@ Exemplos de metadados que podem ser apresentados:
 - Fonte;
 - Período de referência;
 - Data da última atualização;
-- Situação da validação.
+- Situação da validação da associação NIT–PI (`status_validacao`);
+- Método de identificação e método de validação;
+- Referência da evidência.
 
 O backend não deve expor arquivos brutos ou dados intermediários de staging.
 
-Os dados disponibilizados devem ser aqueles carregados e validados no modelo canônico.
+Os dados disponibilizados devem ser aqueles carregados no modelo canônico. Associações NIT–PI ainda `PENDENTE` devem ser apresentadas com esse status, e não como vínculo confirmado.
 
 ## 13. Limitações conhecidas
 
@@ -415,7 +453,7 @@ As seguintes questões dependem da inspeção das fontes:
 ### Instituições
 - Fonte definitiva;
 - Identificadores institucionais;
-- Informações sobre unidades.
+- Presença da instituição em municípios.
 
 ### SIMCC
 - Estrutura dos dados;
@@ -428,7 +466,13 @@ As seguintes questões dependem da inspeção das fontes:
 - Estrutura das modalidades;
 - Identificadores;
 - Representação de participantes;
+- Cobertura de inventores;
 - Critérios de situação dos registros.
+
+### Relatórios e validação
+- Formato das comunicações de invenção;
+- Disponibilidade de referência da evidência (página, planilha, linha);
+- Cobertura das PIs candidatas pelos relatórios.
 
 ### Territórios
 - Códigos de referência;
