@@ -308,6 +308,7 @@ Aplicar `CHECK` restringindo `status_validacao` a esse conjunto.
 |---|---|
 | VINCULO_PESQUISADOR | Associação candidata encontrada pelo vínculo entre inventor, pesquisador e instituição. |
 | NOME_INVENTOR | Associação candidata encontrada por comparação de nomes, quando essa estratégia for utilizada. |
+| VINCULO_INSTITUICAO | Associação candidata criada porque a PI está vinculada a uma instituição que possui NIT, independentemente da identificação do inventor. |
 
 Aplicar `CHECK` restringindo `metodo_identificacao` a esse conjunto.
 
