@@ -5,9 +5,11 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+exclude = ["migrations/", ".ruff_cache/", ".venv/", ".git/"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["B008"]
 
 [tool.coverage.run]
 source = ["app"]
